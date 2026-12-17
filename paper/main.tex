@@ -347,11 +347,17 @@ Each station has three readings in each affected month and four in each of the o
 
 Projection reduced each monthly field from 779 or 780 coordinates to 183. The savings must offset the cost of factoring a denser precision matrix. Uncertainty away from stations also depends on the residual variance in~\eqref{eq:recover}.
 
-I used the standard \Rinla{} executable with \texttt{generic0}, \texttt{cgeneric} and \texttt{cloglike}. The archive includes meshes, code, timings and numerical checks. The maps use a Census Bureau outline~\cite{outline}. Table~\ref{tab:replay} covers station fits on reconstructed meshes. These timings exclude statewide prediction grids and do not establish a package-wide speedup.
+I used \texttt{generic0}, \texttt{cgeneric} and \texttt{cloglike} in unmodified \Rinla{}. The station timings in Table~\ref{tab:replay} exclude statewide prediction grids and do not establish a package-wide speedup.
 
 For the monthly design on 779 vertices, one comparison with separate CCDs gave a $4.61\times$ speedup. Both RMSEs changed by less than $0.0001$, yet the posterior SD of the shared field amplitude fell by $9.81\%$. The two fits chose different integration points. Shared quadrature fixes the points and weights, but agreement between fits cannot establish the accuracy of the rule.
 
 For one pair of monthly fits supplied with identical weights at 121 points, projection reduced total time from 16.31 to 5.04 minutes ($3.23\times$), including preparation. All four 2021 scores for the projected fit matched the published Model~3 results of Pan et al.~\cite{pan} to two decimal places (Table~\ref{tab:station_scores}).
+
+\phantomsection\addcontentsline{toc}{section}{Acknowledgments and code availability}
+\paragraph{Acknowledgments and code availability.}
+The maps use a U.S. Census Bureau outline~\cite{outline}.
+Code, reconstructed meshes, timings and checks are at \mbox{\url{https://github.com/kunyanghe21/seasonal-inla}}.
+\par
 \begingroup\small\setlength{\bibsep}{1.2pt}\fontsize{9}{10.5}\selectfont
 \phantomsection\addcontentsline{toc}{section}{References}
 \bibliographystyle{plainnat}
