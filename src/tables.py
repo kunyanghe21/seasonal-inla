@@ -1,4 +1,4 @@
-"""Construct Tables 1–7 from the same records used for the figures."""
+"""Construct the paper's tables from the archived records or a new fit."""
 
 import pandas as pd
 
@@ -28,6 +28,29 @@ def scientific(x):
     return rf"${m}\times10^{{{int(e)}}}$"
 
 
+def gaussian_costs(records):
+    rows = []
+    for method, label in [
+        ("calendar", "Calendar"),
+        ("rotate", "Fourier rotation only"),
+        ("split", "Fourier with split weights"),
+    ]:
+        runs = records[records.method == method]
+        seconds = runs.groupby("side").elapsed_ms.median() / 1000
+        fine = runs[runs.side == 34]
+        rows.append(
+            row(
+                label,
+                *(f"{seconds[side]:.3f}" for side in (12, 23, 34)),
+                f"{fine.nnz_design.unique().item():,}",
+                f"{fine.nnz_H.unique().item():,}",
+                scientific(fine.residual.max()),
+                scientific(fine.relative_mean.max()),
+            )
+        )
+    return rows
+
+
 def gaussian(read):
     times, post = [], []
 
@@ -48,10 +71,12 @@ def gaussian(read):
             )
         )
 
-    for name, label in [("inla_compare", "None"), ("inla_precision", r"$\lambda$")]:
+    fixed = read("inla_compare").query("rep>0")
+    precision = read("inla_precision").query("rep>0")
+    for runs, label in [(fixed, "None"), (precision, r"$\lambda$")]:
         if times:
             times.append(r"\addlinespace[.4em]")
-        for side, d in read(name).query("rep>0").groupby("side"):
+        for side, d in runs.groupby("side"):
             timing(d, side**2, label)
     timing(read("interval_times").query("rep>0 and mix"), 529, r"$\lambda$", "989 intervals")
     times.append(r"\addlinespace[.4em]")
@@ -81,7 +106,11 @@ def gaussian(read):
                 space=True,
             )
         )
-    return {"GaussianTimes": times, "GaussianPosterior": post}
+    return {
+        "GaussianTimes": times,
+        "GaussianPosterior": post,
+        "GaussianCosts": gaussian_costs(fixed),
+    }
 
 
 def station(read):

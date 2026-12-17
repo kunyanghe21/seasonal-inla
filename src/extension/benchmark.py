@@ -1,4 +1,4 @@
-"""Independent paired timings for the rows of Table 7."""
+"""Independent paired timings for the model with additional observation errors."""
 
 import re
 import shutil

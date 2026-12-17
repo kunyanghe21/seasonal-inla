@@ -16,13 +16,13 @@ python3 run.py check
 python3 run.py
 ```
 
-Both commands use the archived records without fitting any models. The checks compare all seven tables with [the LaTeX rows](paper/rows.tex) and verify selected numerical results from the text. The PDF uses the nine supplied figures. Each build prints the path to a new directory under `runs/`.
+Both commands use the archived records without fitting any models. The checks compare all eight tables with [the LaTeX rows](paper/rows.tex) and verify selected numerical results from the text. The PDF uses the nine supplied figures. Each build prints the path to a new directory under `runs/`.
 
 | Analysis | Implementation | Numerical checks |
 | --- | --- | --- |
-| Gaussian models, Tables 1–2 and Figures 1–5, 8 | [Gaussian fields](src/gaussian) | [Grid search and field estimates](results/gaussian_checks.csv) |
-| Model 3, Tables 3–6 and Figures 6–7 | [Station models](src/station) | [Projection and quadrature](results/station_checks.csv) |
-| Additional observation errors, Table 7 and Figure 9 | [Extended model](src/extension) | [Integration and field recovery](results/extension_checks.csv) |
+| Gaussian models, Tables 1–2 and 6, Figures 1–5 and 8 | [Gaussian fields](src/gaussian) | [Grid search and field estimates](results/gaussian_checks.csv) · [Timings and residuals](results/inla_compare.csv) |
+| Model 3, Tables 3–5 and 7, Figures 6–7 | [Station models](src/station) | [Projection and quadrature](results/station_checks.csv) |
+| Additional observation errors, Table 8 and Figure 9 | [Extended model](src/extension) | [Integration and field recovery](results/extension_checks.csv) |
 
 In the Model 3 records, `original` denotes the mesh fit and `aligned` the projected fit. The protocols `fixed`, `start` and `full` denote fixed hyperparameters, separate central composite designs and shared quadrature. Speedups divide the baseline median by the alternative median. The published row in Table 5 comes from Table 2 of [Pan et al. (2024)](https://doi.org/10.1016/j.jenvman.2024.121294). The [preprint](https://arxiv.org/abs/2404.14446v1) motivates the additional observation errors.
 

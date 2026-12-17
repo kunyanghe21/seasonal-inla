@@ -102,7 +102,7 @@ def check():
     rows = tables.build(ROOT / "results")
     if rows != (PAPER / "rows.tex").read_text():
         raise SystemExit("Regenerated table rows differ from paper/rows.tex.")
-    print("All seven tables match the archived LaTeX rows. Numerical checks passed.")
+    print("All tables match the archived LaTeX rows. Numerical checks passed.")
     return rows
 
 

@@ -123,14 +123,21 @@ For the Gaussian experiments $c$ makes $Q_T^{-1}$ have unit diagonal. Choose a r
  &=\bdiag_k\{\mu_k Q_s+\lambda A\tp D_bA\}.
 \end{aligned}
 \end{equation}
-At $T=12$ the five sine--cosine pairs have equal eigenvalues within each pair, since $\mu_k=\mu_{12-k}$. Including the constant and alternating modes gives at most seven distinct blocks in $F\tp H_b F$. A direct solver can reuse their factorizations. The remaining observations can couple frequencies, and \Rinla{} fits the full transformed system.
+Since $\mu_k=\mu_{T-k}$ for $1\le k<T$, the twelve modes of $H_b$ require at most seven distinct factorizations of order $n$. Residual observations can couple modes. \Rinla{} fits the full transformed system.
+
+Fix an elimination order and let $\ell_j$ count structural nonzeros in Cholesky column $j$, including the diagonal. Step $j$ stores $\ell_j$ entries and updates $\ell_j(\ell_j-1)/2$ entries by a rank-one correction. Summing over columns gives the costs of scalar Cholesky factorization,
+\[
+ \text{work}=\Theta\!\left(\sum_j\ell_j^2\right),\qquad
+ \text{factor storage}=\Theta\!\left(\sum_j\ell_j\right).
+\]
+For $H_b$, each distinct block enters the sums once if factors are reused. For $H$, fill depends on the elimination order. Table~\ref{tab:costs} counts nonzeros before factorization.
 
 \subsection{Two choices of reference count}
-A direct solver can add or subtract rank-one terms to recover $H$ from $H_b$. Choosing the most frequent count at station $i$ as $b_i$ minimizes the number of terms. The California panel then needs only 96 corrections (Appendix~\ref{sec:a}). Each Gaussian row passed to \texttt{inla()} contributes nonnegative information. The largest common weight that leaves nonnegative residual counts is $b_i=\min_t N_{it}$. The difference is visible at a station with four readings in every month except August.
+Choosing the most frequent $N_{it}$ at each station as $b_i$ minimizes the number of rank-one corrections to $H_b$, leaving 96 in California (Appendix~\ref{sec:a}). A direct solver can subtract information. Each Gaussian row in \texttt{inla()} must add nonnegative information, so I take the largest feasible $b_i=\min_t N_{it}$.
 
-\fig{.982}{matrices}{Observation weights for a station missing one August. Square area is proportional to absolute entry size. Filled and open squares denote positive and negative entries. Stacking (c) and (d) gives the same Gram matrix as (b).}
+\fig{.92}{matrices}{Observation weights for a station missing one August. Square area is proportional to absolute entry size. Filled and open squares denote positive and negative entries. Stacking (c) and (d) gives the same Gram matrix as (b).}
 
-In this example the count matrix is $D=4I-e_7e_7\tp$ with January indexed by zero. The direct solver subtracts one rank-one term from $H_b$. For \Rinla{} I use $B\tp DB=3I+B\tp(D-3I)B$. The common component has weight three in every month. The residual component has unit weight in each month except August.
+With January indexed by zero, the counts in Figure~\ref{fig:matrices} give $D=4I-e_7e_7\tp$. A direct solver subtracts one rank-one term. For \Rinla{} I use $B\tp DB=3I+B\tp(D-3I)B$, leaving unit weight in every month except August.
 \newpage
 \subsection{Preserving the likelihood for every precision}
 Let $\bar Y=(\bar y_{it})$ contain cell means, setting empty cells to zero. Define $N_\bullet=\sum_{it}N_{it}$ and $S_0=\sum_{itj}(y_{itj}-\bar y_{it})^2$. Write $\theta$ for the covariance and noise parameters.
@@ -169,7 +176,7 @@ For fixed $\lambda$ the factor cancels from the conditional posterior. To estima
 \fig{.965}{contrasts}{Posterior density of $\lambda$ for the fixed covariance and gamma prior in Section~\ref{sec:exp}. Only the solid curve includes~\eqref{eq:normalization}. On 1,156 vertices, omitting this factor raises the mean from 5.87 to 10.11 for weighted cell means and 14.32 for weights split at $b_i$. Dots and bars mark means and central 95\% intervals.}
 \newpage
 \section{Gaussian fits in R-INLA}\label{sec:exp}
-I subtracted 2 from the 3,634 log \PM{} observations in 2017--2020 and mapped stations to a unit square. Splitting the 997 occupied station-month cells at each station's minimum count gives 960 single-frequency rows and 220 residual rows. On 1,156 vertices the design matrix has 10,635 nonzero entries before replication, compared with 34,662 when only the field is transformed.
+I subtracted 2 from the 3,634 log \PM{} observations in 2017--2020 and mapped stations to a unit square. Splitting 997 occupied cells at each station's minimum count gives 960 single-frequency and 220 residual rows. On 1,156 vertices, splitting reduced Fourier design nonzeros from 34,662 to 10,635 and median time from 1.667 to 1.429 seconds with fixed hyperparameters (Table~\ref{tab:costs}).
 
 \tbstart{runs}{Median seconds per fit in \Rinla{} 25.10.19, including input assembly and output extraction. Speedup (dots) is the calendar median divided by the Fourier median. Run counts are per basis. Outputs include all twelve monthly field means or 95\% credible intervals for latent log \PM{}.}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrc@{}}
@@ -269,11 +276,18 @@ Each station predictor is a function of $(z,\theta)$. Normalizing proves the ass
 \end{proof}
 \newpage
 \subsection{Cost of fitting the joint model}
-The station interpolation matrix $A_\star$ has rank 170 on both reconstructed meshes. \Rinla{} 25.10.19 applies a variational correction to selected latent coordinates. Adding the corresponding unit vectors to the row space of $A_\star$ gives 183 dimensions per field and month. In a separate check with 780 vertices and fixed hyperparameters, this reduced the maximum absolute difference from the mesh fit over 21,720 predictor means from 0.0169 to $3.8\times10^{-7}$ (Appendix~\ref{sec:b}).
+On each mesh of $n$ vertices, $A_\star$ has rank 170. After adding the coordinates used by the variational correction in \Rinla{} 25.10.19, $U$ has $q=183$ rows (Appendix~\ref{sec:b}).
 
-For the fixed fits I used the twelve posterior means in Table~4 of Pan et al.~\cite{pan}. With separate CCDs, both fits start from the same values. Each optimizes all twelve hyperparameters and builds its own central composite design. With shared quadrature, I supply identical points and posterior weights via \texttt{user.expert}. Each total includes the full cost of preparing the starting values or rule.
+Setup in~\eqref{eq:site} takes $O(n^3)$ operations for the dense eigendecomposition and $O(qn^2)$ for $L=UM^{-1/2}V$. Each evaluation rescales the columns of $L$ in $O(nq)$ operations and forms the Gram matrix using $q(q+1)/2$ inner products of length $n$. Cholesky factorization and inversion take $O(q^3)$ operations. Since $q\le n$, the costs for $J$ successive evaluations including setup are
+\[
+ \text{work}=O\!\left(n^3+J(nq^2+q^3)\right),\qquad
+ \text{peak storage}=O\!\left(n^2+nq+q^2\right)=O(n^2).
+\]
+The eigenvectors occupy $n^2$ entries during setup. Each evaluation reuses $O(nq+q^2)$ space. These bounds cover the projected spatial precision only. The joint factorization also depends on fill during elimination.
 
-\tbstart{replay}{Median seconds per fit and speedup (mesh median divided by projected median). The shared field is the input to the ozone copy in~\eqref{eq:m3}. A and B distinguish starts for the January fits with separate CCDs. The last columns give the largest absolute differences in the posterior mean $\mu$ and SD $s$ of $\eta$ across all pairs in a row and 2,801 held-out observations, in log units.}
+I fixed the twelve parameters at the means in Table~4 of Pan et al.~\cite{pan}, optimized them from matched starts with separate central composite designs (CCDs), or supplied identical points and posterior weights via \texttt{user.expert}. Totals include preparation.
+
+\tbstart{replay}{Median seconds per fit and ratio of mesh to projected medians. The shared field enters the ozone copy in~\eqref{eq:m3}. A and B denote starting values. The last columns give maximum absolute changes in the posterior mean $\mu$ and SD $s$ of $\eta$ over all pairs in each row and 2,801 held-out observations, in log units.}
 \setlength{\tabcolsep}{2.6pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccrrrrrrr@{}}
 \toprule
@@ -283,8 +297,8 @@ For the fixed fits I used the twelve posterior means in Table~4 of Pan et al.~\c
 \bottomrule
 \end{tabular*}
 \tbend
-\fig{.99}{stage_cost}{Median time in minutes on 779 vertices for mesh (M) and projected (P) fits. Orange shows the cost of finding starting values or constructing the shared rule. Blue includes input assembly, fitting and output. Panel (b) shows start A for the separate CCDs.}
-Preparing the shared quadrature rule took 157.6 seconds for the monthly design. Including preparation, the speedups were $3.23\times$ for the monthly design and $1.86\times$ for the January design, each based on one pair. With separate CCDs, the two fits can evaluate different sets of points.
+\fig{.91}{stage_cost}{Median minutes for mesh (M) and projected (P) fits on 779 vertices. Preparation covers starting values or shared quadrature (157.6 seconds for the monthly design). Fitting includes input assembly and output. Panel (b) uses start A for separate CCDs.}
+Including preparation, shared quadrature gave speedups of $3.23\times$ for the monthly design and $1.86\times$ for the January design, each based on one pair.
 \newpage
 \subsection{Accuracy of the posterior summaries}
 Theorem~\ref{th:stations} concerns the exact posterior. To compare numerical approximations, let $m(\theta)$ and $s^2(\theta)$ denote the conditional posterior mean and variance of a linear predictor $\eta$ computed on the mesh. Use primes for the projected fit. Let $P$ and $P'$ denote the discrete approximations to the hyperparameter posterior. For the resulting mixtures,
@@ -410,17 +424,31 @@ Let $M_t=\lambda A\tp\diag_i(N_{it})A$ and $\bar M=T^{-1}\sum_t M_t$. For a unit
 Hence separation requires constant $M_t$, which also suffices. The same criterion holds for real Fourier modes since the constant mode decouples from all others only if each entry of $M_t$ is constant in $t$.
 \newpage
 \subsection*{Timing and integration checks}
+\tbstart{costs}{Gaussian fits at fixed hyperparameters (Table~\ref{tab:runs}). For each basis, $O$ is the weighted design and $H_*\hat x=b$ the posterior system. Times are medians of five fits after warm-up. The last two columns give maxima of $\|H_*\hat x-b\|_2/\|b\|_2$ and the relative $\ell_2$ error in the field mean against a direct solve in calendar coordinates.}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{Median time (s)}&\multicolumn{4}{c}{Diagnostics at $n=1{,}156$}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-8}
+Representation & $n=144$ & $n=529$ & $n=1{,}156$ & $\operatorname{nnz}(O)$ & $\operatorname{nnz}(H_*)$ & Residual & Field error\\
+\midrule
+\GaussianCosts
+\bottomrule
+\end{tabular*}
+\tbend
+The two Fourier designs give the same $H_*=F\tp QF+\lambda O\tp O$ in exact arithmetic. The nonzero counts include roundoff from cancellation and measure neither Cholesky fill nor peak memory.
+
 \paragraph{Simulated station networks.}
-I generated three replicates per reporting pattern, used the same observations on both meshes and alternated the order of the two fits after warm-up. Locations are uniform on $[0.02,0.98]^2$. The first four patterns use a sinusoidal signal with noise SD 0.35 and $(\kappa,\tau)=(8,1)$. I fixed $\rho$ at $0.3,0.7,0.9,-0.4$ for complete reporting, three years at 85\% reporting, one year at 65\%, and six consecutive missing months per station.
+I simulated three networks per pattern with uniform locations on $[0.02,0.98]^2$, reused observations on both meshes and alternated fit order after warm-up. In Figure~\ref{fig:trials} the first four patterns use a sinusoid, noise SD 0.35, $(\kappa,\tau)=(8,1)$ and $\rho=0.3,0.7,0.9,-0.4$ in row order. The 85\% and 65\% patterns span three years and one year, respectively. The six missing months are consecutive at each station.
 
-\fig{.93}{trials}{Calendar time divided by Fourier time for each simulated network. Rows give the reporting pattern and station count. Percentages are reporting probabilities per station and month. Circles show the smallest and largest of three paired ratios and diamonds mark the median. Values below one favor calendar order. The coarse and fine meshes have 169 and 900 vertices above the divider and 225 and 961 below it.}
+\fig{.85}{trials}{Calendar time divided by Fourier time. Rows give the reporting pattern and station count. Percentages are reporting probabilities per station and month. Circles mark extremes and diamonds the median of three pairs. Mesh sizes (coarse, fine) are (169, 900) above the line and (225, 961) below.}
 
-For the last three patterns I chose the basis using only the mesh size and observed counts. I used noise SD 0.4 and $(\kappa,\tau)=(10,0.65)$. I fixed $\rho$ at $0.5,0.85,0.65$ for a complete year, four years with a three-month gap per station in year one, and one year at 75\% reporting. I selected the Fourier basis if $n\ge529$ and $12\sum_i\min_t N_{it}/N_\bullet\ge0.40$. Both timings include the cost of evaluating this rule. Other jobs ran concurrently during some fits. I also repeated the 18 comparisons with the order of the two fits reversed. Total time was then 49.95 seconds for the selection rule and 53.29 seconds for calendar order. For the three networks with gaps on 961 vertices, the median of the paired ratios (calendar time divided by Fourier time) was 0.993 in the original order and 0.988 in reverse order. In the original 42 pairs, the relative errors in field means against a direct solution were below $5.9\times10^{-13}$.
+The last three patterns use noise SD 0.4, $(\kappa,\tau)=(10,0.65)$ and $\rho=0.5,0.85,0.65$ for a complete year, four years with a three-month gap per station in year one, and one year at 75\%. I chose Fourier coordinates if $n\ge529$ and $12\sum_i\min_t N_{it}/N_\bullet\ge0.40$. Both timings include selection. Other jobs sometimes ran concurrently. Reversing fit order in these 18 pairs gave 49.95 seconds with selection and 53.29 in calendar order. With gaps on 961 vertices, the median ratio was 0.993 originally and 0.988 in reverse. In all 42 original pairs the relative errors in field means against a direct solve were below $5.9\times10^{-13}$.
 
 \paragraph{Reference integrals.}
-The Gaussian fits in Section~\ref{sec:exp} used one thread. For the intervals in Figure~\ref{fig:agreement}, I integrated $\Phi((z-m_\lambda)/s_\lambda)$ against $p(\lambda\mid y)$ and inverted the resulting distribution function. Here $m_\lambda,s_\lambda$ are the conditional Gaussian mean and standard deviation for one linear combination.
+The Gaussian fits used one thread. For Figure~\ref{fig:agreement}, I integrated the conditional Gaussian CDF $\Phi((z-m_\lambda)/s_\lambda)$ of each linear combination against $p(\lambda\mid y)$ and inverted the mixture CDF.
 
-For Table~\ref{tab:four}, I wrote $u=(\log\kappa,\log\tau,\operatorname{atanh}\rho,\log\lambda)$, including the Jacobian $e^{u_4}$ for the gamma density. I centered a multivariate $t_7$ proposal $q$ at the posterior mode, using the inverse of the Hessian of the negative log posterior there as its scale matrix. Each of six independently shifted Halton sequences gave 512 points with weights $w_j=p(y\mid u_j)p(u_j)/q(u_j)$. I averaged the six self-normalized estimates and estimated the standard error by their sample SD divided by $\sqrt6$. The effective sample size $(\sum w_j)^2/\sum w_j^2$ ranged from 449.8 to 454.1. The four-parameter timings include the spatial eigendecomposition and exclude compilation and data loading.
+For Table~\ref{tab:four}, I used $u=(\log\kappa,\log\tau,\operatorname{atanh}\rho,\log\lambda)$ with Jacobian $e^{u_4}$ for the gamma density. I centered the $t_7$ proposal $q$ at the mode $\hat u$ with scale matrix $\{-\nabla^2\log p(\hat u\mid y)\}^{-1}$. Six independently shifted Halton sequences each gave 512 points with weights $w_j=p(y\mid u_j)p(u_j)/q(u_j)$. I report the mean of the six self-normalized estimates and their sample SD divided by $\sqrt6$ as SE. Effective sample sizes $(\sum w_j)^2/\sum w_j^2$ ranged from 449.8 to 454.1. Four-parameter timings include the spatial eigendecomposition and exclude compilation and data loading.
 \newpage
 \section{Joint model calculations}\label{sec:b}
 \subsection*{The spatial covariance and the likelihood}
@@ -442,7 +470,7 @@ I compute $\Lambda$ and $L$ once per fit. All eigenvectors enter the product. On
 
 I include 17 coordinate vectors in $U$ for the variational mean correction. Pivoted QR on the remaining station components adds 166 rows. I verify $UU\tp=I$, $A_{\star}U\tp U=A_{\star}$ and all 640 correction indices, which depend on the software version.
 
-The separate check of the variational correction used the January design on 780 vertices. I centered log ozone by subtracting 4, shifted the intercept prior accordingly and restored the original scale for comparison. The mesh fit used six outer threads and both projected fits used one. This check compares predictor means only and is excluded from the timings.
+The separate check of the variational correction used the January design on 780 vertices. I centered log ozone by subtracting 4, shifted the intercept prior accordingly and restored the original scale for comparison. The mesh fit used six outer threads and both projected fits used one. Adding the correction coordinates reduced the largest absolute difference from the mesh fit across 21,720 predictor means from 0.0169 to $3.8\times10^{-7}$ at fixed hyperparameters. I excluded this check from the timings.
 
 \paragraph{Prior specification.}
 The regression coefficients have independent $N(0,1000)$ priors. I use variance as the second argument. The two copy coefficients have independent $N(1,0.1)$ priors and the copy precision is $10^8$. For each field the penalized complexity priors~\cite{pcfield} give $\Pr(r_s<10)=0.9$ in mesh coordinate units and $\Pr(\sigma_s>0.5)=0.1$. The monthly AR coefficients have penalized complexity priors with $\Pr(a>0)=0.95$. The annual coefficient satisfies $2\operatorname{atanh}(a_y)\sim N(0,1/0.15)$. The annual process precision and Gaussian observation precision have independent gamma priors with shape 1 and rate $5\times10^{-5}$. The Gumbel scale has an exponential prior with $\Pr(\tau_o^{-1/2}>5)=0.01$.
