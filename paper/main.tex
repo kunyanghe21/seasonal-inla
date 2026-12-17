@@ -1,0 +1,551 @@
+% !TeX program = pdflatex
+\RequirePackage{fix-cm}
+\documentclass[letterpaper]{article}
+% Layout based on George Kour's arxiv.sty, distributed with its MIT license.
+\usepackage[T1]{fontenc}
+% Keep large operators, delimiters and accents readable in extracted PDF text.
+\ifdefined\pdfglyphtounicode
+  \InputIfFileExists{glyphtounicode-cmex.tex}{}{}
+\fi
+\usepackage{arxiv}
+\usepackage{amsmath,amsthm,amssymb,microtype}
+\usepackage{graphicx,booktabs,caption,xcolor,etoolbox}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+\usepackage{bookmark}
+\definecolor{ink}{HTML}{17242E}
+\definecolor{link}{HTML}{165677}
+\hypersetup{pdftitle={Fourier transforms and spatial projection for seasonal models in R-INLA},
+ pdfauthor={Kunyang He},colorlinks=true,linkcolor=link,citecolor=link,urlcolor=link,
+ bookmarksnumbered=true,bookmarksopen=false,pdfstartview=FitH}
+\renewcommand{\shorttitle}{\small\textsc{Seasonal spatial models in R-INLA}}
+\renewcommand{\headeright}{MATH 671}
+\renewcommand{\undertitle}{MATH 671 \enspace$\cdot$\enspace Project 3 \enspace$\cdot$\enspace Fall 2026}
+\lhead{\small Kunyang He}
+\renewcommand{\headrulewidth}{.3pt}
+\makeatletter
+\renewcommand{\@toptitlebar}{\hrule height 1.45pt\vskip 10pt}
+\renewcommand{\@bottomtitlebar}{\vskip 10pt\hrule height .7pt\vskip 7pt}
+\patchcmd{\@maketitle}{\vskip 0.4in \@minus 0.1in \center{\@date}   \vskip 0.2in}{\vskip 6pt}{}{}
+\patchcmd{\@maketitle}{\vskip 0.1in}{\vskip 0pt}{}{}
+\patchcmd{\@maketitle}{\vskip 0.1in}{\vskip 0pt}{}{}
+\patchcmd{\@maketitle}{\LARGE\sc}{\fontsize{20.5}{23}\selectfont\scshape}{}{}
+\renewcommand{\normalsize}{\@setfontsize\normalsize{10.4pt}{12.8pt}%
+ \abovedisplayskip 6pt plus 2pt minus 1pt\belowdisplayskip 6pt plus 2pt minus 1pt%
+ \abovedisplayshortskip 2pt plus 1pt\belowdisplayshortskip 4pt plus 1pt}
+\renewcommand{\small}{\@setfontsize\small{9.35pt}{11.25pt}}
+\renewcommand{\large}{\@setfontsize\large{13.5pt}{16pt}}
+\normalsize
+\makeatother
+\renewenvironment{abstract}{\centerline{\normalsize\scshape Abstract}
+\begin{list}{}{\setlength{\leftmargin}{1.25em}\setlength{\rightmargin}{1.25em}
+\setlength{\topsep}{2pt}}\item\relax\small}{\end{list}}
+\captionsetup{hypcap=false,font=small,labelfont={bf,color=ink},labelsep=period,skip=5pt,justification=justified,singlelinecheck=false}
+\newtheorem{thm}{Theorem}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0pt plus .5pt}
+\setlength{\jot}{3.5pt}
+\setlength{\bibsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\newcommand{\tp}{^{\mathsf T}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\bdiag}{\operatorname{blockdiag}}
+\newcommand{\PM}{PM$_{2.5}$}
+\DeclareMathOperator{\vct}{vec}
+\newcommand{\Rinla}{R\nobreakdash-INLA}
+\newcommand{\fig}[3]{\par\medskip\noindent\begin{minipage}{\linewidth}\centering\includegraphics[width=#1\linewidth]{figures/#2.pdf}\captionof{figure}{#3}\label{fig:#2}\end{minipage}\par\medskip}
+\newcommand{\tbstart}[2]{\par\medskip\noindent\begin{minipage}{\linewidth}\captionof{table}{#2}\label{tab:#1}\small\centering\vspace{2pt}}
+\newcommand{\tbend}{\end{minipage}\par\medskip}
+\definecolor{accent}{HTML}{195A99}
+\newcommand{\speed}[1]{\textcolor{accent}{$#1\!\times$}}
+\definecolor{tick}{HTML}{C4CFD7}
+\definecolor{slate}{HTML}{536273}
+% Axes for the small plots within tables. All coordinates are in points.
+\newcommand{\miniAxis}[3]{\begingroup\setlength{\unitlength}{1pt}%
+\begin{picture}(80,8)
+\put(4,3){\makebox(0,0){\color{slate}\fontsize{8.4}{9}\selectfont$#1$}}
+\put(40,3){\makebox(0,0){\color{slate}\fontsize{8.4}{9}\selectfont$#2$}}
+\put(76,3){\makebox(0,0){\color{slate}\fontsize{8.4}{9}\selectfont$#3$}}
+\end{picture}\endgroup}
+\newcommand{\ratioPlot}[1]{\begingroup\setlength{\unitlength}{1pt}%
+\begin{picture}(80,8)
+\color{tick}\put(4,2.9){\rule{72pt}{.42pt}}
+\multiput(4,1)(18,0){5}{\rule{.45pt}{4.2pt}}
+\color{accent}\put(4,2.4){\rule{#1pt}{1.42pt}}
+\put(\fpeval{4+#1},3.1){\circle*{4.4}}
+\end{picture}\endgroup}
+\setlength{\heavyrulewidth}{.68pt}
+\setlength{\lightrulewidth}{.38pt}
+\setlength{\cmidrulewidth}{.35pt}
+\setlength{\aboverulesep}{.38ex}
+\setlength{\belowrulesep}{.49ex}
+\setlength{\tabcolsep}{4.5pt}
+\raggedbottom\fussy\emergencystretch=1.5em
+\newcommand{\abstractTiming}{For one pair of fits with a monthly shared field, I supplied identical quadrature points and weights for twelve hyperparameters. Including preparation, projection reduced fitting time from 16.31 to 5.04 minutes. Across 2,801 held-out observations, the estimated posterior means of the linear predictors differed by at most $7.5\times10^{-10}$ log units.}
+\title{Fourier transforms and spatial projection\\for seasonal models in R-INLA}
+\author{\large Kunyang He\\[2pt]\normalfont University of Michigan}
+\date{}
+\input{rows}
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+\begin{abstract}
+I study two transformations that preserve the exact posterior of station predictors and hyperparameters in seasonal spatial models. For Gaussian data, I use a Fourier basis for the part of the likelihood with equal weights across months. I retain the cell means, counts and within-cell sum of squares so that the likelihood remains valid for every observation precision. On California air quality data, median fitting time in \Rinla{} fell from 25.16 to 7.65 seconds with four unknown hyperparameters. Some simulated networks favored calendar order. For a joint Gaussian--Gumbel model, I integrate out spatial coordinates that do not enter the station likelihood. \abstractTiming{} When each fit constructed its own central composite design, the estimated posterior standard deviation of the shared field amplitude was 9.81\% lower after projection.
+\end{abstract}
+
+\section{Introduction}
+California's air monitors record different seasonal patterns along the coast and inland. A spatial field for each month lets a model represent those differences. Linking December to January makes the prior periodic. Can a fit exploit this symmetry when stations miss observations?
+
+With constant Gaussian noise variance, a station reporting for two complete years contributes the same information each month. One missing August breaks this symmetry. In the California data of Pan et al.~\cite{pan}, 59 of 90 \PM{} stations had constant monthly counts in 2017--2020 (Figure~\ref{fig:counts}).
+
+\fig{.9}{counts}{Reporting by 90 \PM{} stations in 2017--2020. For each calendar month, the count is the number of years with a reading. Panel (b) groups the 31 stations with varying counts by their most frequent count (larger in a tie). Gray cells match this count, 75 fall below it and 21 exceed it.}
+
+Integrated nested Laplace approximation (INLA) evaluates a latent Gaussian model at many hyperparameter values~\cite{inla}. I use the minimum monthly count at each station to split the Gaussian likelihood and the row space of the interpolation matrix to reduce the spatial dimension. Each comparison requests the same outputs from both fits.
+\newpage
+\section{Fourier decomposition with missing observations}\label{sec:method}
+\subsection{Separating the spatial systems}
+Let $X=[x_0,\ldots,x_{T-1}]$ collect $n$ mesh values per month, $x=\vct X$ stack its columns, and $a_i\tp$ be the row of $A$ interpolating the field at station $i$. At station $i$ in calendar month $t$, the $N_{it}$ readings across years follow
+\[
+ y_{itj}=a_i\tp x_t+\epsilon_{itj},\qquad
+ \epsilon_{itj}\overset{\mathrm{iid}}{\sim} N(0,\lambda^{-1}),\qquad
+ x\sim N(0,Q^{-1}).
+\]
+Write $S$ for the cyclic shift and $Q_s$ for the spatial Mat\'ern precision from the stochastic partial differential equation (SPDE) construction~\cite{spde,krainski}. For $c>0$, the precision and temporal eigenvalues are
+\begin{align}
+ Q&=Q_T\otimes Q_s,\qquad Q_T=c\{(1+\rho^2)I-\rho(S+S\tp)\},\quad |\rho|<1,\label{eq:prior}\\
+ \mu_k&=c\{1+\rho^2-2\rho\cos(2\pi k/T)\},\qquad k=0,\ldots,T-1 .\nonumber
+\end{align}
+For the Gaussian experiments $c$ makes $Q_T^{-1}$ have unit diagonal. Choose a real Fourier basis $B$ with $B\tp B=I$ and $B\tp Q_T B=\diag_k(\mu_k)$. Put $F=B\otimes I_n$. At fixed hyperparameters the posterior precision is $H=Q+\bdiag_t\{\lambda A\tp\diag_i(N_{it})A\}$. Replacing each $N_{it}$ by $b_i$ defines $H_b$. For $D_b=\diag_i(b_i)$,
+\begin{equation}\label{eq:block}
+\begin{aligned}
+ F\tp H_bF
+ &= (B\tp Q_TB)\otimes Q_s+(B\tp B)\otimes(\lambda A\tp D_bA)\\
+ &=\bdiag_k\{\mu_k Q_s+\lambda A\tp D_bA\}.
+\end{aligned}
+\end{equation}
+At $T=12$ the five sine--cosine pairs have equal eigenvalues within each pair, since $\mu_k=\mu_{12-k}$. Including the constant and alternating modes gives at most seven distinct blocks in $F\tp H_b F$. A direct solver can reuse their factorizations. The remaining observations can couple frequencies, and \Rinla{} fits the full transformed system.
+
+\subsection{Two choices of reference count}
+A direct solver can add or subtract rank-one terms to recover $H$ from $H_b$. Choosing the most frequent count at station $i$ as $b_i$ minimizes the number of terms. The California panel then needs only 96 corrections (Appendix~\ref{sec:a}). Each Gaussian row passed to \texttt{inla()} contributes nonnegative information. The largest common weight that leaves nonnegative residual counts is $b_i=\min_t N_{it}$. The difference is visible at a station with four readings in every month except August.
+
+\fig{.982}{matrices}{Observation weights for a station missing one August. Square area is proportional to absolute entry size. Filled and open squares denote positive and negative entries. Stacking (c) and (d) gives the same Gram matrix as (b).}
+
+In this example the count matrix is $D=4I-e_7e_7\tp$ with January indexed by zero. The direct solver subtracts one rank-one term from $H_b$. For \Rinla{} I use $B\tp DB=3I+B\tp(D-3I)B$. The common component has weight three in every month. The residual component has unit weight in each month except August.
+\newpage
+\subsection{Preserving the likelihood for every precision}
+Let $\bar Y=(\bar y_{it})$ contain cell means, setting empty cells to zero. Define $N_\bullet=\sum_{it}N_{it}$ and $S_0=\sum_{itj}(y_{itj}-\bar y_{it})^2$. Write $\theta$ for the covariance and noise parameters.
+\begin{thm}[Posterior equivalence]\label{th:equality}
+For any fixed orthogonal $B$, let $F=B\otimes I_n$. For $0\le b_i\le\min_t N_{it}$, set $\widetilde X=XB$ and transform the prior precision to $F\tp QF$. Using the full likelihood in~\eqref{eq:split} preserves the joint posterior of $(\widetilde X B\tp,\theta)$ when both fits use the same hyperprior and $0<p(y)<\infty$.
+\end{thm}
+\begin{proof}
+Write $R=\bar Y-AX$ and $d_{it}=N_{it}-b_i$. Within each cell the deviations from its mean sum to zero. Thus
+\begin{equation}\label{eq:split}
+\begin{aligned}
+ -2\log p(y\mid X,\theta)
+ &=N_\bullet\log(2\pi/\lambda)+\lambda\mathcal S(X),\\
+ \mathcal S(X)
+ &=\sum_{itj}(y_{itj}-a_i\tp x_t)^2
+ = S_0+\sum_{it}N_{it}R_{it}^2\\
+ &= S_0+\|D_b^{1/2}R\|_F^2+\sum_{it}d_{it}R_{it}^2\\
+ &= S_0+\|D_b^{1/2}(\bar YB-A\widetilde X)\|_F^2
+ +\sum_{it}d_{it}(\bar y_{it}-a_i\tp\widetilde X B\tp e_t)^2 .
+\end{aligned}
+\end{equation}
+Since $\widetilde x=\vct\widetilde X$ and $x=F\widetilde x$ with $|\det F|=1$, the determinant of the prior precision and the integration measure are unchanged. For every integrable $g$, change variables in the posterior integral to obtain
+\[
+ \widetilde{\mathbb E}\{g(F\widetilde x,\theta)\mid y\}
+ =\frac{\int g(x,\theta)p(y\mid x,\theta)p(x\mid\theta)\pi(\theta)\,dx\,d\theta}{p(y)}
+ =\mathbb E\{g(x,\theta)\mid y\}.\qedhere
+\]
+\end{proof}
+Whenever the means exist, both bases give the same exact posterior mean on the original scale for every data set. Any sampling bias is therefore unchanged.
+
+Treating the $m$ weighted rows of~\eqref{eq:split} as independent Gaussian observations omits a factor. The original likelihood divided by this compressed likelihood is
+\begin{equation}\label{eq:normalization}
+ (\lambda/2\pi)^{(N_\bullet-m)/2}\exp(-\lambda S_0/2).
+\end{equation}
+For fixed $\lambda$ the factor cancels from the conditional posterior. To estimate $\lambda$, I divide each weighted row (response and design) by $\sqrt a$ and repeat it $a$ times for integer weight $a>0$. This restores $N_\bullet$ rows. Adding an orthogonal contrast of squared norm $S_0$ restores the remaining factor (Appendix~\ref{sec:a}).
+
+\fig{.965}{contrasts}{Posterior density of $\lambda$ for the fixed covariance and gamma prior in Section~\ref{sec:exp}. Only the solid curve includes~\eqref{eq:normalization}. On 1,156 vertices, omitting this factor raises the mean from 5.87 to 10.11 for weighted cell means and 14.32 for weights split at $b_i$. Dots and bars mark means and central 95\% intervals.}
+\newpage
+\section{Gaussian fits in R-INLA}\label{sec:exp}
+I subtracted 2 from the 3,634 log \PM{} observations in 2017--2020 and mapped stations to a unit square. Splitting the 997 occupied station-month cells at each station's minimum count gives 960 single-frequency rows and 220 residual rows. On 1,156 vertices the design matrix has 10,635 nonzero entries before replication, compared with 34,662 when only the field is transformed.
+
+\tbstart{runs}{Median seconds per fit in \Rinla{} 25.10.19, including input assembly and output extraction. Speedup (dots) is the calendar median divided by the Fourier median. Run counts are per basis. Outputs include all twelve monthly field means or 95\% credible intervals for latent log \PM{}.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrc@{}}
+\toprule
+\shortstack[l]{Hyperparameters\\estimated} & Output & Vertices & Runs & Calendar & Fourier & Speedup & \miniAxis{1}{3}{5} \\
+\midrule
+\GaussianTimes
+\bottomrule
+\end{tabular*}%
+\tbend
+
+\subsection{How the requested summaries affect the savings}
+On the 529-vertex mesh, a likelihood grid search gave $(\kappa,\tau,\rho,\lambda)=(12,0.50,0.75,0.40^{-2})$. The nominal range is $\sqrt{8}/\kappa$ and the spatial amplitude is $\tau$ (Appendix~\ref{sec:a}). With these values fixed, I supplied $Q$ or $F\tp QF$ via \texttt{generic0}~\cite{generic}. Relative errors in field means against a direct solution were below $1.81\times10^{-12}$. On 1,156 vertices, median execution time reported by \Rinla{} fell from 2.060 to 0.595 seconds. Median preprocessing time was about 0.76 seconds in each basis. With $\lambda\sim\operatorname{Gamma}(2,0.32)$ (shape, rate), both fits used 3,634 rows and a grid on $\log\lambda$.
+
+For 989 station-months observed in 2021, I used \texttt{lincomb} to obtain marginal posteriors for latent log \PM{}. With $a=e_t\otimes a_i$,
+\[
+ L_{it}=2+a\tp x=2+(F\tp a)\tp\widetilde x,\qquad
+ \operatorname{Var}(L_{it}\mid y)=(F\tp a)\tp\operatorname{Cov}(\widetilde x\mid y)(F\tp a).
+\]
+Marginal variances alone omit the cross-covariances. Median fitting time including all 989 intervals was 4.66 seconds in the Fourier basis and 13.51 seconds in calendar order.
+
+\fig{.935}{agreement}{Absolute differences in posterior summaries of $L_{it}$ after integration over $\lambda$. Each station-month contributes its largest difference in three runs. SD denotes standard deviation. Histograms have equal peak heights. Dots and diamonds mark medians and maxima.}
+
+The largest change in a 95\% interval endpoint between bases was below $8.52\times10^{-10}$. The largest endpoint difference from direct quadrature was $2.19\times10^{-4}$.
+\newpage
+\subsection{Estimating range, amplitude, temporal dependence and noise}
+On the $23\times23$ mesh I estimated $\kappa,\tau,\rho$ and $\lambda$ jointly. In addition to the gamma prior on $\lambda$, I used independent priors
+\[
+ \log\kappa\sim N(\log 8,0.8^2),\quad
+ \log\tau\sim N(\log 0.6,0.7^2),\quad
+ \operatorname{atanh}\rho\sim N(0,1).
+\]
+The \texttt{cgeneric} interface supplied each precision matrix and its normalizing constant to the same executable. The package integrated over the four parameters using a central composite design (CCD). For the cyclic autoregressive (AR) coefficient $\rho$, the lag-one correlation is $(\rho+\rho^{11})/(1+\rho^{12})$. Each of the six fits used 283 objective evaluations. Median fitting time fell from 25.16 to 7.65 seconds.
+
+\fig{.98}{joint4}{Pairwise posterior densities estimated from the weighted Halton points in Appendix~\ref{sec:a}. From dark to light, contours enclose about 50, 80 and 95\% of the smoothed mass within each plotting window. Crosses and headings give weighted means and correlations. Panel (b) shows the positive association between $\tau$ and $\rho$.}
+
+\tbstart{four}{Posterior means from three fits per basis on the $23\times23$ mesh. The equal-tailed 95\% credible intervals use the Fourier basis. The reference means and standard errors (SE) use six independent Halton shifts (Appendix~\ref{sec:a}). Range is in units of the side of the square.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrcrr@{}}
+\toprule
+Parameter & Calendar & Fourier & Fourier 95\% interval & Reference & SE \\
+\midrule
+\GaussianPosterior
+\bottomrule
+\end{tabular*}%
+\tbend
+
+Across the 6,348 field coordinates, the relative Euclidean distance between posterior mean vectors was $2.14\times10^{-5}$, using the norm of the calendar mean as denominator. Relative to the reference mean vector, both distances were about $2.42\%$. The two \Rinla{} estimates of $\mathbb E(\tau\mid y)$ agree to four decimals. Both fall about 0.009 below the reference (SE 0.00038). At the 989 held-out station-months, the root mean square difference from the reference predictions was below 0.00071 log units in both bases. The 2021 root mean squared error (RMSE) was 0.35241 in either basis and 0.35239 for the reference.
+
+\paragraph{Simulated station networks.}
+I compared the two bases in 42 pairs of fits at fixed hyperparameters (Figure~\ref{fig:trials}). In the first 24 comparisons, the Fourier basis was faster in 5 of 12 pairs on the 169-vertex mesh and 10 of 12 on the 900-vertex mesh. For the remaining 18 pairs, I chose the basis using mesh size and the fraction of total weight shared across months (Appendix~\ref{sec:a}). The selected fits took 51.62 seconds in total, compared with 55.07 seconds for calendar order throughout.
+\newpage
+\section{Spatial projection for two pollutants}\label{sec:full}
+\subsection{What information do the monitors retain?}
+I use the California station data and the Model~3 specification of Pan et al.~\cite{pan,pancode}. The training data are the logarithms of 3,634 monthly \PM{} means and 7,357 monthly ozone maxima from 2017--2020. For observation $j$ at station $s$, month $m$ and year $t$, write the two location parameters as
+\begin{equation}\label{eq:m3}
+\begin{aligned}
+ \eta_{pj}&=z_j\tp\alpha_p+u_t+w_m(s),\\
+ \eta_{oj}&=z_j\tp\alpha_o+u_t^*+w^*_{h(m)}(s)+v_m(s),\\
+ u_t^*&=b_yu_t+\epsilon_t^c,\qquad
+ w^*_m(s)=b_w w_m(s)+a_s\tp E_m .
+\end{aligned}
+\end{equation}
+Here $z_j$ contains an intercept and eight covariates. The annual AR(1) process $u$ and the two Mat\'ern fields $w,v$ are independent. Each field has cyclic AR(1) dependence across months. Row $a_s\tp$ interpolates at station $s$. The starred terms are the scaled copies used by \Rinla{}. Entries of $\epsilon^c$ and $E$ are independent $N(0,\tau_c^{-1})$, independent of the original effects, with $\tau_c=10^8$.
+
+The Gaussian response has mean $\eta_{pj}$ and precision $\tau_p$. For log ozone, the Gumbel distribution has scale $b=\tau_o^{-1/2}$ and distribution function $\exp\{-\exp[(\eta_{oj}-y)/b]\}$. The twelve hyperparameters are two ranges, two spatial amplitudes, three AR coefficients, the annual precision, $\tau_p,\tau_o,b_y,b_w$. The curvature of the Gumbel log likelihood depends on the predictor, so complete reporting alone cannot guarantee Fourier separation.
+
+In this model, $m=1$ denotes January. In the archived script the ozone predictor copies $w_1(s)$ in every month ($h(m)=1$, January design). In the monthly design it copies $w_m(s)$ for the observation month ($h(m)=m$). The ozone-specific field $v_m(s)$ varies by month in both designs. Within each timed pair, the two fits use identical data, mesh, priors and $h$.
+
+\paragraph{Projecting the field.}
+Let $A_{\star}$ collect the interpolation rows for all 181 stations. Choose a matrix $U$ with orthonormal rows whose row space contains that of $A_{\star}$. For a field $X=[x_1,\ldots,x_{12}]$, write $Z=UX$. For the shared field, let $C=b_w X+E$ collect the copied mesh values. Then
+\begin{equation}\label{eq:copy}
+\begin{aligned}
+ A_{\star}X &= A_{\star} U\tp UX = (A_{\star} U\tp)Z,\\
+ A_{\star}C &= (A_{\star} U\tp)(b_w Z+UE),\qquad \vct(UE)\sim N(0,\tau_c^{-1}I),\\
+ \operatorname{Cov}(\vct Z\mid\theta)
+ &= (I\otimes U)(Q_T^{-1}\otimes Q_s^{-1})(I\otimes U\tp)\\
+ &= Q_T^{-1}\otimes(UQ_s^{-1}U\tp).
+\end{aligned}
+\end{equation}
+These identities hold for both choices of $h$. In particular, the projected copy retains its original error covariance at the stations.
+
+\begin{thm}[Posterior at the stations]\label{th:stations}
+For fixed $U$ as above and unchanged hyperpriors, using the projected Gaussian laws in~\eqref{eq:copy} preserves the joint posterior of the station predictors and hyperparameters whenever the posterior is proper.
+\end{thm}
+\begin{proof}
+Complete $U$ to an orthogonal matrix. Collect all retained coordinates, including the projected copies, in $z$ and the others in $r$. At fixed $\theta$, \eqref{eq:copy} gives conditional independence of $y$ and $r$ given $z$. Hence
+\[
+  \int p(y,z,r,\theta)\,dr
+  = p(y\mid z,\theta)p(z\mid\theta)p(\theta)
+     \underbrace{\int p(r\mid z,\theta)\,dr}_{1}
+  =p(y,z,\theta).
+\]
+Each station predictor is a function of $(z,\theta)$. Normalizing proves the assertion. The Laplace approximation to the integral over $r$ is also exact. For $D$ the precision of $r\mid z,\theta$, its Gaussian density at the mode times the Hessian factor is
+\[
+ (2\pi)^{-d/2}|D|^{1/2}\,(2\pi)^{d/2}|D|^{-1/2}=1,\qquad d=\dim r.\qedhere
+\]
+\end{proof}
+\newpage
+\subsection{Cost of fitting the joint model}
+The station interpolation matrix $A_\star$ has rank 170 on both reconstructed meshes. \Rinla{} 25.10.19 applies a variational correction to selected latent coordinates. Adding the corresponding unit vectors to the row space of $A_\star$ gives 183 dimensions per field and month. In a separate check with 780 vertices and fixed hyperparameters, this reduced the maximum absolute difference from the mesh fit over 21,720 predictor means from 0.0169 to $3.8\times10^{-7}$ (Appendix~\ref{sec:b}).
+
+For the fixed fits I used the twelve posterior means in Table~4 of Pan et al.~\cite{pan}. With separate CCDs, both fits start from the same values. Each optimizes all twelve hyperparameters and builds its own central composite design. With shared quadrature, I supply identical points and posterior weights via \texttt{user.expert}. Each total includes the full cost of preparing the starting values or rule.
+
+\tbstart{replay}{Median seconds per fit and speedup (mesh median divided by projected median). The shared field is the input to the ozone copy in~\eqref{eq:m3}. A and B distinguish starts for the January fits with separate CCDs. The last columns give the largest absolute differences in the posterior mean $\mu$ and SD $s$ of $\eta$ across all pairs in a row and 2,801 held-out observations, in log units.}
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lccrrrrrrr@{}}
+\toprule
+\shortstack[l]{Hyperparameter\\treatment} & \shortstack{Shared\\field} & Start & Vertices & Pairs & Mesh & Projected & Speedup & $|\Delta\mu|$ & $|\Delta s|$\\
+\midrule
+\StationTimes
+\bottomrule
+\end{tabular*}
+\tbend
+\fig{.99}{stage_cost}{Median time in minutes on 779 vertices for mesh (M) and projected (P) fits. Orange shows the cost of finding starting values or constructing the shared rule. Blue includes input assembly, fitting and output. Panel (b) shows start A for the separate CCDs.}
+Preparing the shared quadrature rule took 157.6 seconds for the monthly design. Including preparation, the speedups were $3.23\times$ for the monthly design and $1.86\times$ for the January design, each based on one pair. With separate CCDs, the two fits can evaluate different sets of points.
+\newpage
+\subsection{Accuracy of the posterior summaries}
+Theorem~\ref{th:stations} concerns the exact posterior. To compare numerical approximations, let $m(\theta)$ and $s^2(\theta)$ denote the conditional posterior mean and variance of a linear predictor $\eta$ computed on the mesh. Use primes for the projected fit. Let $P$ and $P'$ denote the discrete approximations to the hyperparameter posterior. For the resulting mixtures,
+\begin{equation}\label{eq:spliterr}
+\begin{aligned}
+ \mathbb E_{P'}m'-\mathbb E_Pm
+  &=\mathbb E_{P'}(m'-m)+(\mathbb E_{P'}-\mathbb E_P)m,\\
+ \operatorname{Var}_{P}(\eta\mid y)
+  &=\mathbb E_P\{s^2(\theta)+m(\theta)^2\}
+      -\{\mathbb E_Pm(\theta)\}^2.
+\end{aligned}
+\end{equation}
+The first term compares conditional means at the same hyperparameter values. The second measures the effect of changing the integration rule. It vanishes for identical points and weights. Equal mixture means alone do not imply equal posterior variances.
+
+\paragraph{Separate CCDs.}
+Table~\ref{tab:station_parameters} reports six covariance parameters and the two observation parameters $\tau_p$ and $\tau_o$. For a parameter $g(u)$ stored on the internal scale $u$, I integrated $g(u)$ and its squared deviation from the mean against the marginal posterior of $u$. Table~\ref{tab:repeats} includes the annual parameters and both copy coefficients in the maxima over all twelve hyperparameters.
+\tbstart{station_parameters}{Posterior summaries with separate CCDs for the monthly design on 779 vertices. The fields $w$ and $v$ are shared and ozone-specific, respectively. Ranges are in mesh coordinate units. Here $\Delta$ denotes projected minus mesh and $s$ is the mesh posterior SD. Ratios use unrounded values.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ &\multicolumn{2}{c}{Posterior mean}&\multicolumn{2}{c}{Posterior SD}&\multicolumn{2}{c}{Change}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Parameter & Mesh & Projected & Mesh & Projected & $\Delta\mu/s$ & $\Delta s/s$ (\%)\\
+\midrule
+\StationPosterior
+\bottomrule
+\end{tabular*}
+\tbend
+Across all twelve hyperparameters, the largest absolute standardized mean difference was 0.0282 in the monthly design. The largest relative change in posterior SD was a decrease of 9.81\% for the amplitude of $w$. For the January design at start A, the posterior SD of the annual AR coefficient rose from 0.073 to 0.236 in one pair (Table~\ref{tab:repeats}).
+
+Of 281 candidate points per CCD, the monthly mesh fit saved 97 and the projected fit saved 138 after density screening. In descending order of weight, 93 and 132 points, respectively, accounted for at least 97.5\% of the mass. This is the threshold for combining predictor densities.
+
+\paragraph{Shared quadrature.}
+For the monthly design, I supplied both fits with the same 121 points and weights. The discrete hyperparameter moments agree by construction. For predictor marginals, the 97.5\% weight threshold leaves 101 points in each fit. Across the held-out observations, the largest absolute differences in the posterior mean, SD and 95\% interval endpoints of $\eta$ were $7.48\times10^{-10}$, $5.98\times10^{-8}$ and $1.64\times10^{-7}$ log units. These differences measure agreement under the chosen rule. They do not bound the error of that rule or of the Laplace approximation. Appendix~\ref{sec:b} checks the effect of reducing the number of integration points.
+\newpage
+\subsection{Prediction in 2021}
+The 2,801 held-out measurements cover 2,012 distinct station-months. The fits use 2021 covariates but exclude all 2021 responses. I scored $\hat\eta_j=\mathbb E(\eta_j\mid y_{\rm train})$ against each observed log concentration, following the released code~\cite{pancode}. For \PM{}, $\eta_{pj}$ is the conditional mean on the log scale. For ozone, $\eta_{oj}$ is the Gumbel location. With Euler's constant $\gamma$, the conditional mean of log ozone is $\eta_{oj}+\gamma\tau_o^{-1/2}$.
+
+\fig{1}{station_fit}{Predictions for 2021 from the monthly mesh fit with its own CCD. The vertical axes show posterior means of (a) the Gaussian mean and (b) the Gumbel location. Each blue point represents one observation. The orange line connects the pairs of medians within deciles of observed log concentration. The dashed line marks equality.}
+
+\tbstart{station_scores}{RMSE and Pearson correlation for the 2021 validation data. The first row gives the published Model~3 scores at their original precision~\cite[Table~2]{pan}. The four refits use the monthly design on a reconstructed 779-vertex mesh. Scores compare $\hat\eta_j$ with the logarithms of 989 monthly \PM{} means and 1,812 monthly ozone maxima.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{\PM{}} & \multicolumn{2}{c}{Ozone}\\
+\cmidrule(lr){3-4}\cmidrule(l){5-6}
+Integration rule & Representation & RMSE & Correlation & RMSE & Correlation\\
+\midrule
+\ValidationScores
+\bottomrule
+\end{tabular*}%
+\tbend
+
+All four refits match the published scores to two decimal places. With separate CCDs, the absolute difference in RMSE was below $0.00006$ for each pollutant. With shared quadrature, all four scores agree to the five decimal places shown. In Figure~\ref{fig:station_fit}(a), the \PM{} predictions span a narrower range than the observations. The orange curve groups observations by measured concentration, so it cannot establish predictive calibration.
+\newpage
+\section{Discussion}
+Both transformations preserve the exact joint posterior of the station predictors and hyperparameters. The speedups depend on the observation pattern, mesh and requested output.
+
+With complete reporting in the Gaussian model, the monthly information matrices coincide and the Fourier modes separate. On 961 vertices the median speedup was $1.45\times$ (Figure~\ref{fig:trials}). With a three-month gap at each station in the first of four years, the Fourier basis was slower in all three comparisons on this mesh. The median of the paired percentage increases in time was $0.7\%$ in the original order and $1.2\%$ in reverse order.
+
+Each station has three readings in each affected month and four in each of the other nine. Although $36/45=80\%$ of the weight is common to all months, the nine residual rows can couple frequencies in~\eqref{eq:split}. The rule saved about $6\%$ across 18 pairs but chose the slower basis in all three cases. With only three replicates per pattern and different station counts, I would time both bases on a representative network before choosing a threshold.
+
+Projection reduced each monthly field from 779 or 780 coordinates to 183. The savings must offset the cost of factoring a denser precision matrix. Uncertainty away from stations also depends on the residual variance in~\eqref{eq:recover}.
+
+I used the standard \Rinla{} executable with \texttt{generic0}, \texttt{cgeneric} and \texttt{cloglike}. The archive includes meshes, code, timings and numerical checks. The maps use a Census Bureau outline~\cite{outline}. Table~\ref{tab:replay} covers station fits on reconstructed meshes. These timings exclude statewide prediction grids and do not establish a package-wide speedup.
+
+For the monthly design on 779 vertices, one comparison with separate CCDs gave a $4.61\times$ speedup. Both RMSEs changed by less than $0.0001$, yet the posterior SD of the shared field amplitude fell by $9.81\%$. The two fits chose different integration points. Shared quadrature fixes the points and weights, but agreement between fits cannot establish the accuracy of the rule.
+
+For one pair of monthly fits supplied with identical weights at 121 points, projection reduced total time from 16.31 to 5.04 minutes ($3.23\times$), including preparation. All four 2021 scores for the projected fit matched the published Model~3 results of Pan et al.~\cite{pan} to two decimal places (Table~\ref{tab:station_scores}).
+\begingroup\small\setlength{\bibsep}{1.2pt}\fontsize{9}{10.5}\selectfont
+\phantomsection\addcontentsline{toc}{section}{References}
+\bibliographystyle{plainnat}
+\bibliography{references}
+\endgroup
+\clearpage
+\appendix
+\bookmarksetup{startatroot}
+\renewcommand{\shorttitle}{\small\textsc{Supplementary material}}
+\section{Gaussian calculations and numerical checks}\label{sec:a}
+For piecewise linear nodal functions $\phi_i$, let $M_{ii}=\int\phi_i$ be the diagonal lumped mass and $G_{ij}=\int\nabla\phi_i\tp\nabla\phi_j$ the stiffness matrix. Set $K_s=G+\kappa^2 M$. Write $d_i$ for the eigenvalues of $M^{-1/2}GM^{-1/2}$. Factoring $M^{1/2}$ on both sides of $K_s$ yields
+\begin{align*}
+ Q_s&=\frac{K_sM^{-1}K_s}{4\pi\kappa^2\tau^2},\\
+ \log|Q_s|&=2\log|K_s|-\log|M|-n\log(4\pi\kappa^2\tau^2)\\
+ &=\log|M|+2\sum_i\log(d_i+\kappa^2)-n\log(4\pi\kappa^2\tau^2),\\
+ \log|Q|&=T\log|Q_s|+n\sum_{k=0}^{T-1}\log\mu_k .
+\end{align*}
+In the Gaussian experiments $c=T^{-1}\sum_k(1+\rho^2-2\rho\cos(2\pi k/T))^{-1}$. This normalizes the marginal temporal variance and leaves the Fourier basis independent of $\rho$.
+
+\paragraph{Correcting a reference count.}
+With $h=\lambda\sum_{itj}y_{itj}(e_t\otimes a_i)$ and $\widehat x=H^{-1}h$, completing the square gives
+\begin{align*}
+ x\tp Qx+\lambda\mathcal S(X)
+ &=\lambda\sum_{itj} y_{itj}^2-h\tp\widehat x+(x-\widehat x)\tp H(x-\widehat x),\\
+ -2\log p(y\mid\theta)&=N_\bullet\log(2\pi/\lambda)+\lambda\sum_{itj} y_{itj}^2-h\tp\widehat x+\log|H|-\log|Q|.
+\end{align*}
+Here $\widehat x$ is the conditional posterior mean. Each nonzero $\delta_{it}=N_{it}-b_i$ contributes one column $\sqrt{\lambda|\delta_{it}|}(e_t\otimes a_i)$ to $U$. Write $J=\diag(\operatorname{sign}\delta_{it})$ over those columns. Then $H=H_b+UJU\tp$. For $z=H_b^{-1}h$ and $K=J+U\tp H_b^{-1}U$, eliminating either block gives
+\[
+ \begin{pmatrix}H_b & U\\ U\tp & -J\end{pmatrix}
+ \binom{\widehat x}{r}=\binom{h}{0}
+ \quad\Longrightarrow\quad
+ \begin{aligned}
+ r&=K^{-1}U\tp z,\qquad \widehat x=z-H_b^{-1}Ur,\\
+ \log|H|&=\log|H_b|+\log|\det K|.
+ \end{aligned}
+\]
+The determinant follows since $|\det J|=1$. Using the modal count at each station minimizes the number of columns in $U$. In a separate R calculation I reused station covariances across 240 parameter settings on the 529-vertex mesh. For the log likelihood and monthly field means, median time over three scans was 0.89 seconds with reuse and 38.42 seconds with full Cholesky factorization. The correction for missing data is related to that of Evans and Nair~\cite{gaps}. Both solvers run outside \Rinla{}.
+
+\paragraph{Restoring the residual sum of squares.}
+Let $L$ map cell means to the replicated responses before adding contrasts. By~\eqref{eq:split}, $L\tp L=\diag(N_{it})$. Thus $\|L\vct R+v\|^2=\sum_{it}N_{it}R_{it}^2+S_0$ whenever $L\tp v=0$ and $\|v\|^2=S_0$. Take $v=0$ if $S_0=0$. For $k>0$ groups of repeated rows, put $\pm\sqrt{S_0/(2k)}$ on one pair per group and zero elsewhere. If no row repeats, a cell with $N_{it}>1$ must have $b_i=d_{it}=1$. Use $\sqrt{S_0/2}\,B\tp e_t$ on that station's Fourier rows and $-\sqrt{S_0/2}$ on its residual row at $t$.
+
+\paragraph{When frequencies separate.}
+Let $M_t=\lambda A\tp\diag_i(N_{it})A$ and $\bar M=T^{-1}\sum_t M_t$. For a unitary complex Fourier matrix $U_T$, put $W=U_T\otimes I_n$ and $C=W^*\bdiag_t(M_t)W$. Since $|(U_T)_{tk}|^2=1/T$, every $C_{kk}=\bar M$. Unitary invariance gives
+\[
+ \sum_{k\ne l}\|C_{kl}\|_F^2
+ =\|C\|_F^2-T\|\bar M\|_F^2
+ =\sum_t\|M_t\|_F^2-T\|\bar M\|_F^2
+ =\sum_t\|M_t-\bar M\|_F^2 .
+\]
+Hence separation requires constant $M_t$, which also suffices. The same criterion holds for real Fourier modes since the constant mode decouples from all others only if each entry of $M_t$ is constant in $t$.
+\newpage
+\subsection*{Timing and integration checks}
+\paragraph{Simulated station networks.}
+I generated three replicates per reporting pattern, used the same observations on both meshes and alternated the order of the two fits after warm-up. Locations are uniform on $[0.02,0.98]^2$. The first four patterns use a sinusoidal signal with noise SD 0.35 and $(\kappa,\tau)=(8,1)$. I fixed $\rho$ at $0.3,0.7,0.9,-0.4$ for complete reporting, three years at 85\% reporting, one year at 65\%, and six consecutive missing months per station.
+
+\fig{.93}{trials}{Calendar time divided by Fourier time for each simulated network. Rows give the reporting pattern and station count. Percentages are reporting probabilities per station and month. Circles show the smallest and largest of three paired ratios and diamonds mark the median. Values below one favor calendar order. The coarse and fine meshes have 169 and 900 vertices above the divider and 225 and 961 below it.}
+
+For the last three patterns I chose the basis using only the mesh size and observed counts. I used noise SD 0.4 and $(\kappa,\tau)=(10,0.65)$. I fixed $\rho$ at $0.5,0.85,0.65$ for a complete year, four years with a three-month gap per station in year one, and one year at 75\% reporting. I selected the Fourier basis if $n\ge529$ and $12\sum_i\min_t N_{it}/N_\bullet\ge0.40$. Both timings include the cost of evaluating this rule. Other jobs ran concurrently during some fits. I also repeated the 18 comparisons with the order of the two fits reversed. Total time was then 49.95 seconds for the selection rule and 53.29 seconds for calendar order. For the three networks with gaps on 961 vertices, the median of the paired ratios (calendar time divided by Fourier time) was 0.993 in the original order and 0.988 in reverse order. In the original 42 pairs, the relative errors in field means against a direct solution were below $5.9\times10^{-13}$.
+
+\paragraph{Reference integrals.}
+The Gaussian fits in Section~\ref{sec:exp} used one thread. For the intervals in Figure~\ref{fig:agreement}, I integrated $\Phi((z-m_\lambda)/s_\lambda)$ against $p(\lambda\mid y)$ and inverted the resulting distribution function. Here $m_\lambda,s_\lambda$ are the conditional Gaussian mean and standard deviation for one linear combination.
+
+For Table~\ref{tab:four}, I wrote $u=(\log\kappa,\log\tau,\operatorname{atanh}\rho,\log\lambda)$, including the Jacobian $e^{u_4}$ for the gamma density. I centered a multivariate $t_7$ proposal $q$ at the posterior mode, using the inverse of the Hessian of the negative log posterior there as its scale matrix. Each of six independently shifted Halton sequences gave 512 points with weights $w_j=p(y\mid u_j)p(u_j)/q(u_j)$. I averaged the six self-normalized estimates and estimated the standard error by their sample SD divided by $\sqrt6$. The effective sample size $(\sum w_j)^2/\sum w_j^2$ ranged from 449.8 to 454.1. The four-parameter timings include the spatial eigendecomposition and exclude compilation and data loading.
+\newpage
+\section{Joint model calculations}\label{sec:b}
+\subsection*{The spatial covariance and the likelihood}
+The public files contain the data and mesh construction code. Within each pair I used one reconstructed triangulation (779 or 780 vertices). The 30 timed fits in Table~\ref{tab:replay} ran in fresh R processes on an Apple M4 Max with six outer threads and one inner thread. Times include reading the mesh, preparing inputs, compiling where needed, fitting, scoring and writing summaries. They exclude mesh reconstruction.
+
+The 181 stations, 60 months and two pollutants give 21,720 predictor rows, including rows with missing responses. As in the archived script, I standardized covariates using 2017--2021 data and withheld all 2021 responses. Initial values were 2 for $\eta_{pj}$ and 4 for $\eta_{oj}$. Both representations produced warnings for conditional predictive ordinates. The scores in Table~\ref{tab:station_scores} use the held-out responses directly.
+
+\paragraph{Computing the projected precision.}
+With $M,G$ as in Appendix~\ref{sec:a}, let $V\Lambda V\tp=M^{-1/2}GM^{-1/2}$ and $\kappa=\sqrt{8}/r_s$ for range $r_s$. At spatial amplitude $\sigma_s$, define
+\begin{equation}\label{eq:site}
+\begin{aligned}
+ K &=\sqrt{4\pi}\,\kappa\sigma_s M^{-1/2}V(\Lambda+\kappa^2 I)^{-1},\qquad Q_s^{-1}=KK\tp,\\
+ L &= UM^{-1/2}V,\\
+ UQ_s^{-1}U\tp &=(UK)(UK)\tp
+   =4\pi\kappa^2\sigma_s^2L(\Lambda+\kappa^2I)^{-2}L\tp .
+\end{aligned}
+\end{equation}
+I compute $\Lambda$ and $L$ once per fit. All eigenvectors enter the product. Only the diagonal weights vary with the spatial parameters. The Cholesky factor of the projected covariance gives both the precision and its normalizing constant. The cyclic group model in this experiment has covariance multiplier $R_a(d)=(a^d+a^{12-d})/(1-a^{12})$ at separation $d$, where $a$ is the AR coefficient. Thus $\sigma_s$ is a spatial scale. The monthly covariance also contains $R_a(0)$, whereas Section~\ref{sec:exp} normalizes the temporal variance to one.
+
+I include 17 coordinate vectors in $U$ for the variational mean correction. Pivoted QR on the remaining station components adds 166 rows. I verify $UU\tp=I$, $A_{\star}U\tp U=A_{\star}$ and all 640 correction indices, which depend on the software version.
+
+The separate check of the variational correction used the January design on 780 vertices. I centered log ozone by subtracting 4, shifted the intercept prior accordingly and restored the original scale for comparison. The mesh fit used six outer threads and both projected fits used one. This check compares predictor means only and is excluded from the timings.
+
+\paragraph{Prior specification.}
+The regression coefficients have independent $N(0,1000)$ priors. I use variance as the second argument. The two copy coefficients have independent $N(1,0.1)$ priors and the copy precision is $10^8$. For each field the penalized complexity priors~\cite{pcfield} give $\Pr(r_s<10)=0.9$ in mesh coordinate units and $\Pr(\sigma_s>0.5)=0.1$. The monthly AR coefficients have penalized complexity priors with $\Pr(a>0)=0.95$. The annual coefficient satisfies $2\operatorname{atanh}(a_y)\sim N(0,1/0.15)$. The annual process precision and Gaussian observation precision have independent gamma priors with shape 1 and rate $5\times10^{-5}$. The Gumbel scale has an exponential prior with $\Pr(\tau_o^{-1/2}>5)=0.01$.
+
+\paragraph{Laplace calculation.}
+For $x\mid\theta\sim N(0,Q_\theta^{-1})$ and $\ell(x)=\log p(y\mid x,\theta)$, let $\hat x=\arg\max_x\{\ell(x)-x\tp Q_\theta x/2\}$. I evaluated the Laplace approximation independently using
+\begin{equation}\label{eq:replay_laplace}
+ \log\tilde p(\theta\mid y)=
+ \log p(\theta)+\ell(\hat x)-\tfrac12\hat x\tp Q_\theta\hat x+
+ \tfrac12\log\frac{|Q_\theta|}{|Q_\theta-\nabla^2\ell(\hat x)|}+\mathrm{const}.
+\end{equation}
+I kept January to close the cycle and eliminated February through December in order. Direct dense evaluation agreed within $10^{-7}$ in log density at five parameter vectors per design on 779 vertices.
+\newpage
+\subsection*{Comparing numerical integration rules}
+I maximized~\eqref{eq:replay_laplace} on the log scale for positive parameters, the $\operatorname{atanh}$ scale for AR coefficients and the original scale for $b_y,b_w$, including the prior Jacobians. For the January design I used two local maxima as starts A and B. For the monthly design I used the highest mode found. Each CCD pair started at the same mode and reoptimized all twelve hyperparameters separately.
+
+Table~\ref{tab:repeats} scales hyperparameter differences by the mesh posterior SD $s$. Interval endpoints are in log units.
+\tbstart{repeats}{Separate CCDs with 281 candidates per fit. The monthly design used one start (---) and the January design two (A, B). Maxima cover all twelve hyperparameters. The last column gives the largest absolute change in a 95\% interval endpoint for $\eta$ across 2,801 held-out observations.}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcrlrrrrr@{}}
+\toprule
+ & & & & \multicolumn{2}{c}{Saved CCD points} & \multicolumn{2}{c}{Hyperparameters} & Interval\\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Shared field & Start & Vertices & Fitted first & Mesh & Projected & $|\Delta\mu|/s$ & $|\Delta s|/s$ (\%) & $|\Delta q|$\\
+\midrule
+\StationDifferences
+\bottomrule
+\end{tabular*}
+\tbend
+For the 1{,}305 saved CCD points, I compared the stored log densities with~\eqref{eq:replay_laplace} after subtracting one median offset per fit. The maximum absolute discrepancy was 0.019. This check does not assess the weights.
+
+\paragraph{Constructing the shared quadrature rule.}
+Each of eight independent Sobol scrambles gave 1,024 points per mode for the equal mixture at A and B, or 512 at one mode for the monthly design. At each mode, independent multivariate $t$ proposals used 6 degrees of freedom for the annual precision, annual AR coefficient and $b_y$, and 18 for the other nine parameters. Each scale matrix is the corresponding block of $[-\nabla^2\log\tilde p(\theta\mid y)]^{-1}$ at that mode.
+
+Let $q$ be the full proposal and let $w_i$ be the normalized values of $\tilde p(\theta_i\mid y)/q(\theta_i)$. I used linear programming to find a discrete rule with masses $\pi_i$ such that
+\[
+  0\le\pi_i\le0.02,\qquad \sum_i\pi_i=1,\qquad
+  \sum_i\pi_i f(\theta_i)=\sum_iw_i f(\theta_i).
+\]
+I matched means and second moments (including cross-products), means on the internal scales and selected marginal probabilities. To avoid screening, I restricted positive weights to points within 6.75 log density units of the best mode found. These constraints do not fix predictive quantiles.
+
+The effective sample sizes $1/\sum_i w_i^2$ were 3,307 of 16,384 (January design) and 2,038 of 4,096 (monthly design). The reduced rules had 123 and 121 points, respectively. \space{}I checked the returned points and logged weights. The transformation uses diagonal curvature but the weights encode dependence. The 97.5\% threshold leaves 100 and 101 points for predictor marginals, respectively. For conditional means $m_i$ and variances $s_i^2$, I also checked the full mixtures,
+\[
+ \bar m=\sum_i\pi_i m_i,\qquad
+ \bar s^2=\sum_i\pi_i\{s_i^2+(m_i-\bar m)^2\}.
+\]
+Across both designs, the largest differences between mesh and projected mixtures were $6.6\times10^{-6}$ for a mean and $3.5\times10^{-6}$ for a standard deviation. Table~\ref{tab:replay} reports the package summaries after weight truncation and interpolation.
+
+Reducing the Sobol rule changed weighted averages of conditional modes for held-out predictors by at most $7.7\times10^{-4}$ for the January design and $2.8\times10^{-4}$ for the monthly design. This comparison excludes the variational correction.
+\newpage
+\subsection*{Additional observation errors and full spatial output}
+Following the preprint of Pan et al.~\cite{panpre}, I set $h(m)=m$ and $\epsilon^c=E=0$ in~\eqref{eq:m3} and added independent Gaussian errors to both linear predictors. Covariates were standardized over 2017--2020. On 785 vertices the station matrices for $w$ and $v$ have ranks 169 and 156, respectively. All three AR coefficients use the prior for monthly dependence specified above. The inverse squared Gumbel scale and the extra error precisions have independent exponential priors of rate $5\times10^{-5}$.
+
+\paragraph{Eliminating the errors.}
+The Gaussian likelihood identifies the two \PM{} precisions only through $\xi=(\tau_p^{-1}+\tau_1^{-1})^{-1}$ after integrating out the extra error. I fixed its precision $\tau_1=1{,}276.212$ for empirical Bayes (EB), leaving thirteen free hyperparameters.
+
+Write $e$ for the additional ozone error of precision $\tau_2$, $b=\tau_o^{-1/2}$ and $z=\exp\{(\eta+e-y)/b\}$, where $\eta$ excludes $e$. At the unique conditional mode,
+\begin{align*}
+ 0=\tau_2 e+(z-1)/b
+ &\quad\Longrightarrow\quad e=(1-z)/(b\tau_2)\\
+ &\quad\Longrightarrow\quad \log(kz)+kz=\log k+k+(\eta-y)/b,\qquad k=(\tau_2 b^2)^{-1}.
+\end{align*}
+Since $u\mapsto\log u+u$ increases from $-\infty$ to $\infty$, the solution is unique. For $c_o=z/b^2$, the Schur complement gives curvature $c_o-c_o^2/(c_o+\tau_2)=c_o/(1+c_o/\tau_2)$.
+
+\paragraph{Timings.}
+For external EB, the mesh fit uses a dense covariance for 2,933 observed cells to optimize the Laplace objective. The projected fit optimizes the same objective by eliminating months in sequence. For \Rinla{} EB, the package estimates the hyperparameters using \texttt{cgeneric} and \texttt{cloglike}.
+\tbstart{joint_time}{Median times in seconds. Speedup is the ratio of medians (mesh to projected). The range covers individual paired ratios. Totals include mesh construction, estimation and compilation where needed, and prediction. The row with field recovery uses a separate set of pairs. The last row uses four threads and the others use two.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+\shortstack[l]{Hyperparameter\\treatment} & Stage & Pairs & Mesh & Projected & Speedup & Paired range \\
+\midrule
+\ExtensionTimes
+\bottomrule
+\end{tabular*}%
+\tbend
+
+In the two \Rinla{} EB pairs, approximate conditional means of the 2,801 held-out linear predictors agreed within $5.14\times10^{-5}$ log units. The term $-\frac12\log|G|$ in the Gaussian approximation to the log marginal likelihood differed by up to 0.470, where $G$ is the negative Hessian of the hyperparameter log posterior at the mode. EB conditions on point estimates of these parameters.
+
+\paragraph{Integrating over the variance split.}
+For independent exponential priors on $\tau_p,\tau_1$ of rate $\beta=5\times10^{-5}$, set $u=\log(\tau_p/\tau_1)$. Then $(\tau_p,\tau_1)=\xi(1+e^u,1+e^{-u})$ with absolute Jacobian $2\xi(1+\cosh u)$. Integrating over $u$ gives the prior
+\[
+ p(\xi)=4\beta^2\xi e^{-2\beta\xi}\{K_0(2\beta\xi)+K_1(2\beta\xi)\},\qquad \xi>0,
+\]
+where $K_\nu$ is the modified Bessel function of the second kind~\cite{dlmf}. For the remaining thirteen parameters, including $\xi$, I used eight scrambled Sobol sequences of 512 points each. External quadrature took 35.92 minutes with the dense solver and 9.68 with monthly elimination. The ratio of total times was $3.71\times$. The largest absolute differences were $2.93\times 10^{-11}$ in a normalized weight within a sequence and $1.37\times 10^{-9}$ in a prediction averaged over the eight sequences. Predictions use the conditional modes at the quadrature points. \space{}These times exclude basis and proposal construction.
+\newpage
+\paragraph{Recovering both fields on the mesh.}\label{sec:lift}
+Here $t,s$ index months. For either field, let $A_{\star}$ contain its station rows and let $K$ be the factor in~\eqref{eq:site}, so $Q_s^{-1}=KK\tp$. Write $x_t=Kg_t$ with $g_t$ jointly centered Gaussian and $\operatorname{Cov}(g_t,g_s)=R_a(|t-s|)I$. Let the orthonormal rows of $\Phi$ span the row space of $A_{\star}K$. Put $r_t=\Phi g_t$, $P=\Phi\tp\Phi$ and $W=K\Phi\tp$. Then
+\begin{align*}
+ x_t &= Wr_t+K(I-P)g_t,\qquad A_{\star}K(I-P)=0,\\
+ \operatorname{Cov}\{K(I-P)g_t,r_s\}
+ &=R_a(|t-s|)K(I-P)\Phi\tp=0 \qquad\text{for all }t,s.
+\end{align*}
+The Gaussian residual is independent of the retained coordinates in every month. The likelihood uses only those coordinates. At fixed hyperparameters the residual therefore keeps its prior distribution after conditioning on the data. With $m_t$ and $V_t$ the posterior mean and covariance of $r_t$,
+\begin{equation}\label{eq:recover}
+\begin{aligned}
+ \mathbb E(x_t\mid y,\theta)&=Wm_t,\\
+ \operatorname{Var}(x_t\mid y,\theta)&=WV_tW\tp+
+    R_a(0)K(I-P)K\tp .
+\end{aligned}
+\end{equation}
+
+Equation~\eqref{eq:recover} is exact at fixed $\theta$. For the EB fits, I used the means returned by \Rinla{} and approximated $V_t$ by the Gaussian covariance at the conditional mode. I obtained its blocks by reversing the monthly elimination after removing the ozone errors. For row $k_i\tp$ of $K$ and row $w_i\tp$ of $W$, the two terms in the marginal variance are
+\[
+ \operatorname{Var}(x_{it}\mid y,\theta)
+ = w_i\tp V_t w_i + R_a(0)\|(I-P)k_i\|^2 .
+\]
+The second term is nonnegative and vanishes when $k_i\tp$ belongs to the row space of $A_{\star}K$. The curves in Figure~\ref{fig:fields3} give this term as a fraction of total variance. Each vertex has equal weight, including the outer mesh beyond the state boundary.
+
+\fig{.98}{fields3}{July minus January conditional means for (a) the shared field $w$ and (b) the ozone-specific field $v$ at the first external EB estimate for the full fields. Both maps use the same log units. Gray contours mark zero. Panel (c) shows the cumulative distribution of the fraction of variance due to the residual in~\eqref{eq:recover} over 9,420 month--vertex pairs per field. Symbols mark medians.}
+
+The residual accounted for a median of 30.3\% of the variance for the shared field and 71.1\% for the ozone-specific field. Across $2\times12\times785=18{,}840$ marginals, the largest absolute differences were $1.94\times 10^{-9}$ in a mean and $3.96\times 10^{-6}$ in an SD. No endpoint of a conditional $95\%$ Gaussian interval changed by more than $7.77\times 10^{-6}$. Across four pairs, median mesh and projected times were 42.06 and 12.43 seconds ($3.38\times$, range $3.35$--$3.45$). Field recovery and output took a median of 0.47 seconds. Median mesh optimization time was 26.24 seconds here and 17.71 seconds in the eight original pairs. The two batches cannot isolate the cost of field recovery.
+\end{document}

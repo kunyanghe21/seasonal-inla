@@ -1,0 +1,30 @@
+# Local inputs, generated observations and solver output
+/inputs/
+/runs/
+/paper/build/
+.Rhistory
+.RData
+.Rproj.user/
+*.o
+*.so
+*.dylib
+*.dll
+*.log
+
+# Local Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+.DS_Store
+
+# LaTeX intermediates
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.out
+*.synctex.gz
+*.toc
