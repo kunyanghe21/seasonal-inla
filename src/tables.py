@@ -33,7 +33,7 @@ def gaussian_costs(records):
     for method, label in [
         ("calendar", "Calendar"),
         ("rotate", "Fourier rotation only"),
-        ("split", "Fourier with split weights"),
+        ("split", "Fourier rotation with weight splitting"),
     ]:
         runs = records[records.method == method]
         seconds = runs.groupby("side").elapsed_ms.median() / 1000

@@ -133,7 +133,7 @@ Fix an elimination order and let $\ell_j$ count structural nonzeros in Cholesky 
 For $H_b$, each distinct block enters the sums once if factors are reused. For $H$, fill depends on the elimination order. Table~\ref{tab:costs} counts nonzeros before factorization.
 
 \subsection{Two choices of reference count}
-Choosing the most frequent $N_{it}$ at each station as $b_i$ minimizes the number of rank-one corrections to $H_b$, leaving 96 in California (Appendix~\ref{sec:a}). A direct solver can subtract information. Each Gaussian row in \texttt{inla()} must add nonnegative information, so I take the largest feasible $b_i=\min_t N_{it}$.
+Setting $b_i$ to each station's modal count minimizes the number of rank-one corrections to $H_b$, leaving 96 in California (Appendix~\ref{sec:a}). A direct solver allows rank-one downdates when $N_{it}<b_i$. In \texttt{inla()}, Gaussian rows require nonnegative weights, so I use the largest feasible $b_i=\min_t N_{it}$.
 
 \fig{.92}{matrices}{Observation weights for a station missing one August. Square area is proportional to absolute entry size. Filled and open squares denote positive and negative entries. Stacking (c) and (d) gives the same Gram matrix as (b).}
 
@@ -176,7 +176,7 @@ For fixed $\lambda$ the factor cancels from the conditional posterior. To estima
 \fig{.965}{contrasts}{Posterior density of $\lambda$ for the fixed covariance and gamma prior in Section~\ref{sec:exp}. Only the solid curve includes~\eqref{eq:normalization}. On 1,156 vertices, omitting this factor raises the mean from 5.87 to 10.11 for weighted cell means and 14.32 for weights split at $b_i$. Dots and bars mark means and central 95\% intervals.}
 \newpage
 \section{Gaussian fits in R-INLA}\label{sec:exp}
-I subtracted 2 from the 3,634 log \PM{} observations in 2017--2020 and mapped stations to a unit square. Splitting 997 occupied cells at each station's minimum count gives 960 single-frequency and 220 residual rows. On 1,156 vertices, splitting reduced Fourier design nonzeros from 34,662 to 10,635 and median time from 1.667 to 1.429 seconds with fixed hyperparameters (Table~\ref{tab:costs}).
+I subtracted 2 from the 3,634 log \PM{} observations in 2017--2020 and mapped stations to a unit square. Splitting 997 occupied cells at each station's minimum count gives 960 single-frequency and 220 residual rows. On 1,156 vertices, splitting reduced the number of nonzero entries in the Fourier design matrix from 34,662 to 10,635 and median time from 1.667 to 1.429 seconds at fixed hyperparameters (Table~\ref{tab:costs}).
 
 \tbstart{runs}{Median seconds per fit in \Rinla{} 25.10.19, including input assembly and output extraction. Speedup (dots) is the calendar median divided by the Fourier median. Run counts are per basis. Outputs include all twelve monthly field means or 95\% credible intervals for latent log \PM{}.}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrc@{}}
@@ -285,7 +285,7 @@ Setup in~\eqref{eq:site} takes $O(n^3)$ operations for the dense eigendecomposit
 \]
 The eigenvectors occupy $n^2$ entries during setup. Each evaluation reuses $O(nq+q^2)$ space. These bounds cover the projected spatial precision only. The joint factorization also depends on fill during elimination.
 
-I fixed the twelve parameters at the means in Table~4 of Pan et al.~\cite{pan}, optimized them from matched starts with separate central composite designs (CCDs), or supplied identical points and posterior weights via \texttt{user.expert}. Totals include preparation.
+I fixed the twelve parameters at the means in Table~4 of Pan et al.~\cite{pan}, optimized them from identical initial values with separate central composite designs (CCDs), or supplied identical points and posterior weights via \texttt{user.expert}. Totals include preparation.
 
 \tbstart{replay}{Median seconds per fit and ratio of mesh to projected medians. The shared field enters the ozone copy in~\eqref{eq:m3}. A and B denote starting values. The last columns give maximum absolute changes in the posterior mean $\mu$ and SD $s$ of $\eta$ over all pairs in each row and 2,801 held-out observations, in log units.}
 \setlength{\tabcolsep}{2.6pt}
@@ -424,13 +424,13 @@ Let $M_t=\lambda A\tp\diag_i(N_{it})A$ and $\bar M=T^{-1}\sum_t M_t$. For a unit
 Hence separation requires constant $M_t$, which also suffices. The same criterion holds for real Fourier modes since the constant mode decouples from all others only if each entry of $M_t$ is constant in $t$.
 \newpage
 \subsection*{Timing and integration checks}
-\tbstart{costs}{Gaussian fits at fixed hyperparameters (Table~\ref{tab:runs}). For each basis, $O$ is the weighted design and $H_*\hat x=b$ the posterior system. Times are medians of five fits after warm-up. The last two columns give maxima of $\|H_*\hat x-b\|_2/\|b\|_2$ and the relative $\ell_2$ error in the field mean against a direct solve in calendar coordinates.}
+\tbstart{costs}{Gaussian fits at fixed hyperparameters (Table~\ref{tab:runs}). For each basis, $O$ is the weighted design and $H_*\hat x=b$ the posterior system. Across five fits after warm-up, I report median times and maxima of $\|H_*\hat x-b\|_2/\|b\|_2$ and the relative $\ell_2$ error in the field's posterior mean against a direct solve in calendar coordinates.}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-&\multicolumn{3}{c}{Median time (s)}&\multicolumn{4}{c}{Diagnostics at $n=1{,}156$}\\
+&\multicolumn{3}{c}{Time (s) by $n$}&\multicolumn{4}{c}{Diagnostics at $n=1{,}156$}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-8}
-Representation & $n=144$ & $n=529$ & $n=1{,}156$ & $\operatorname{nnz}(O)$ & $\operatorname{nnz}(H_*)$ & Residual & Field error\\
+Representation & $144$ & $529$ & $1{,}156$ & $\operatorname{nnz}(O)$ & $\operatorname{nnz}(H_*)$ & \shortstack[r]{Relative\\residual} & \shortstack[r]{Relative error in\\the posterior mean}\\
 \midrule
 \GaussianCosts
 \bottomrule
@@ -443,7 +443,7 @@ I simulated three networks per pattern with uniform locations on $[0.02,0.98]^2$
 
 \fig{.85}{trials}{Calendar time divided by Fourier time. Rows give the reporting pattern and station count. Percentages are reporting probabilities per station and month. Circles mark extremes and diamonds the median of three pairs. Mesh sizes (coarse, fine) are (169, 900) above the line and (225, 961) below.}
 
-The last three patterns use noise SD 0.4, $(\kappa,\tau)=(10,0.65)$ and $\rho=0.5,0.85,0.65$ for a complete year, four years with a three-month gap per station in year one, and one year at 75\%. I chose Fourier coordinates if $n\ge529$ and $12\sum_i\min_t N_{it}/N_\bullet\ge0.40$. Both timings include selection. Other jobs sometimes ran concurrently. Reversing fit order in these 18 pairs gave 49.95 seconds with selection and 53.29 in calendar order. With gaps on 961 vertices, the median ratio was 0.993 originally and 0.988 in reverse. In all 42 original pairs the relative errors in field means against a direct solve were below $5.9\times10^{-13}$.
+The last three patterns use noise SD 0.4, $(\kappa,\tau)=(10,0.65)$ and $\rho=0.5,0.85,0.65$ for a complete year, four years with a three-month gap per station in year one, and one year at 75\%. I chose Fourier coordinates if $n\ge529$ and $12\sum_i\min_t N_{it}/N_\bullet\ge0.40$. Both timings include selection. Other jobs sometimes ran concurrently. Reversing fit order in these 18 pairs gave 49.95 seconds with selection and 53.29 in calendar order. For the three networks with gaps on the 961-vertex mesh, the median ratio changed from 0.993 to 0.988. Relative errors in field means against a direct solve were below $5.9\times10^{-13}$ in all 42 original pairs.
 
 \paragraph{Reference integrals.}
 The Gaussian fits used one thread. For Figure~\ref{fig:agreement}, I integrated the conditional Gaussian CDF $\Phi((z-m_\lambda)/s_\lambda)$ of each linear combination against $p(\lambda\mid y)$ and inverted the mixture CDF.
